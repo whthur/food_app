@@ -37,7 +37,11 @@ function total(items,j){
 const sets=t=>t.lines?(t.name==='有氧'?[]:t.lines.flatMap(x=>Array(+x.count).fill({...x,group:t.name,mode:+x.kg?'负重':'自重'}))):(t.sets||[]).filter(s=>s.done&&!s.warm)
 const volume=t=>sets(t).reduce((n,s)=>n+(s.mode==='负重'?s.kg*s.reps*(s.hand?2:1)*(s.side?2:1)||0:0),0)
 const minutes=t=>+t.min+(t.parts||[]).reduce((n,p)=>n+Number(p.min),0)
-const kilos=t=>(+t.raw-(t.deduct?+t.cut:0))*(t.unit==='斤'?.5:1)
+function kilos(t){
+ const raw=Number(t.raw),cut=t.deduct?Number(t.cut??0):0
+ if(!Number.isFinite(raw)||!Number.isFinite(cut)||cut<0||raw<=cut)return null
+ return (raw-cut)*(t.unit==='斤'?.5:1)
+}
 const mean=a=>a.length?a.reduce((n,v)=>n+Number(v),0)/a.length:null
 const dateString=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
 const today=()=>dateString(new Date()),date=d=>new Date(d+'T12:00:00'),shift=(d,n)=>{let a=date(d);a.setDate(a.getDate()+n);return dateString(a)}

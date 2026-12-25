@@ -9,19 +9,27 @@ const bodyKeys={fat:'体脂 %',muscle:'骨骼肌 kg',fatkg:'脂肪 kg',waist:'�
 const standard='晨起放松 · 正常呼气末'
 function bodyForm(t=fresh('身体',{unit:S.unit,device:S.device||'家用秤',condition:standard})){
  if(t.type==='恢复')return modal('历史记录',sm(esc(t.note))+sm(esc(t.sleep||'')))
- let recovery=false,last=measurements().find(x=>x.raw)
- modal(t.day+' · '+t.type,eq(N(t,'raw','体重',null,last?'上次 '+num(kilos(last)*(t.unit==='斤'?2:1)):''),field(t,'unit','单位',['kg','斤'],()=>{for(let k of ['raw','cut'])if(t[k])t[k]*=t.unit==='斤'?2:.5;bodyForm(t)}))+check(t,'deduct','主动扣除衣物（已校正或未穿请留空）')+eq(N(t,'cut','扣重 '+t.unit),B('厚睡衣 −0.8 斤',()=>{t.cut=t.unit==='斤'?.8:.4;t.deduct=true;bodyForm(t)}))+eq(field(t,'device','设备'),field(t,'condition','测量条件',[standard,'餐后','收腹','其他']))+check(t,'rep','设为当天代表')+N(t,'waist','最大腹围 cm')+'<details><summary>体成分与其他围度</summary>'+Object.keys(bodyKeys).filter(k=>k!=='waist').map(k=>N(t,k,bodyKeys[k])).join('')+'</details>'+B('保存',()=>{if(!recovery&&(!t.raw&&!Object.keys(bodyKeys).some(k=>t[k])||t.raw&&kilos(t)<=0))return alert('请检查读数')
- save(t,()=>{if(!recovery){S.unit=t.unit;S.device=t.device;if(t.rep)rows(t.day,'身体').forEach(x=>x.rep=false)}})},'blue full')+meta(t))
- dlg.querySelector('input').focus()
+ t.unit??=S.unit||'kg'
+ let last=measurements().find(x=>kilos(x)!=null)
+ function preview(){
+  const kg=kilos(t)
+  $('#netWeight').textContent=t.deduct&&!Number(t.cut)?'请填写衣物扣重，或取消勾选':kg!=null?'计入趋势 '+num(kg)+' kg':t.raw?'请检查体重与扣重':''
+ }
+ modal(t.day+' · '+t.type,eq(N(t,'raw','体重',preview,last?'上次 '+num(kilos(last)*(t.unit==='斤'?2:1)):''),field(t,'unit','单位',['kg','斤'],()=>{for(let k of ['raw','cut'])if(t[k])t[k]*=t.unit==='斤'?2:.5;bodyForm(t)}))+check(t,'deduct','扣除衣物（已校正或未穿请勿勾选）',preview)+eq(N(t,'cut','扣重 '+t.unit,preview),B('厚睡衣 −0.8 斤',()=>{t.cut=t.unit==='斤'?.8:.4;t.deduct=true;bodyForm(t)}))+'<p id=netWeight></p>'+eq(field(t,'device','设备'),field(t,'condition','测量条件',[standard,'餐后','收腹','其他']))+check(t,'rep','设为当天代表')+N(t,'waist','最大腹围 cm')+'<details><summary>体成分与其他围度</summary>'+Object.keys(bodyKeys).filter(k=>k!=='waist').map(k=>N(t,k,bodyKeys[k])).join('')+'</details>'+B('保存',()=>{
+ if(t.deduct&&!(Number(t.cut)>0))return alert('请填写衣物扣重，或取消勾选')
+ if((t.raw||t.deduct)&&kilos(t)==null)return alert('体重须为正数，且大于衣物扣重')
+ if(!t.raw&&!Object.keys(bodyKeys).some(k=>t[k]))return alert('请填写体重或测量值')
+ save(t,()=>{if(t.raw){S.unit=t.unit;S.device=t.device;if(t.rep)rows(t.day,'身体').forEach(x=>x.rep=false)}})},'blue full')+meta(t))
+ preview();dlg.querySelector('input').focus()
 }
 function measurements(d=day){return S.rows.filter(t=>t.type==='身体'&&t.day<=d).sort((a,b)=>(b.day+b.time).localeCompare(a.day+a.time))}
 function weight(d,dev='',cond=''){
- let a=rows(d,'身体').filter(t=>t.raw&&(!dev||dev===t.device)&&(!cond||cond===t.condition))
+ let a=rows(d,'身体').filter(t=>kilos(t)!=null&&(!dev||dev===t.device)&&(!cond||cond===t.condition))
  return a.length?kilos(a.find(t=>t.rep)||a.find(t=>t.condition===standard)||a[0]):null
 }
-function avg7(d){let a=span(shift(d,-6),d).map(x=>weight(x)).filter(x=>x!=null);return [mean(a),a.length]}
+function avg7(d){let a=span(shift(d,-6),d).map(x=>weight(x)).filter(Number.isFinite);return [mean(a),a.length]}
 function trends(){
- let a=measurements(),w=a.filter(t=>t.raw),u=a.filter(t=>t.waist&&t.condition===standard),[avg,n]=avg7(day)
+ let a=measurements(),w=a.filter(t=>kilos(t)!=null),u=a.filter(t=>t.waist&&t.condition===standard),[avg,n]=avg7(day)
  function mini(list,fn){
  let v=list.slice(0,10).reverse().map(fn),min=Math.min(...v)
  return v.length<2?'':'<svg viewBox="0 0 120 28" width="100%"><polyline stroke="#2864e8" fill="none" stroke-width="2" points="'+v.map((y,j)=>j*120/(v.length-1)+','+(25-22*(y-min)/(Math.max(...v)-min||1))).join(' ')+'"/></svg>'

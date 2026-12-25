@@ -55,7 +55,7 @@ function meta(t){return eq(field(t,'day','日期','date'),field(t,'time','时间
 function edit(t){
  t=copy(t)
  if(t.type==='训练')return t.lines?training(t.name,t):legacy(t)
- if(t.type==="身体"&&circumference.some(k=>t[k]))return girth(t)
+ if(t.type==="身体"&&!t.raw&&circumference.some(k=>t[k]))return girth(t)
  ;({'饮食':mealEditor,'训练':training,'饮水':water,'身体':bodyForm,'恢复':bodyForm,'休息':simple,'步数':simple})[t.type](t)
 }
 function simple(t){modal(t.type,meta(t)+(t.type==='步数'?N(t,'steps','步数'):'')+B('保存',()=>save(t),'blue full'))}
@@ -74,7 +74,7 @@ function summary(t){
  case '饮水':return t.kind+' '+num(t.ml)+' mL'+(t.fix?' 修正':'')
  case '训练':return trainingText(t)
  case '步数':return esc(t.steps)+' 步'
- case '身体':return circumference.filter(k=>t[k]).map(k=>bodyKeys[k]+' '+num(t[k])).join(' ')+' '+(t.raw?num(kilos(t))+' kg ':'')+(t.waist?'腹围 '+t.waist+' cm ':'')+(t.fat?'体脂 '+t.fat+'% ':'')+esc(t.device)
+ case '身体':return circumference.filter(k=>t[k]).map(k=>bodyKeys[k]+' '+num(t[k])).join(' ')+' '+(t.raw?(kilos(t)==null?'体重待修正 ':num(kilos(t))+' kg '+(t.deduct&&!Number(t.cut)?'（未扣衣物）':'')):'')+(t.waist?'腹围 '+t.waist+' cm ':'')+(t.fat?'体脂 '+t.fat+'% ':'')+esc(t.device)
  case '恢复':return '恢复 '+(t.sleep?t.sleep+' 小时 ':'')+esc(t.feel||'')
  default:return t.type
  }}
